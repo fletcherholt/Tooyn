@@ -35,6 +35,7 @@ class FileOrganizer: ObservableObject {
             guard let self else { return }
             var successCount = 0
             var errorCount = 0
+            var revertableActions: [RevertableAction] = []
 
             for action in selectedActions {
                 do {
@@ -45,6 +46,7 @@ class FileOrganizer: ObservableObject {
 
                     let finalURL = self.resolveCollision(at: action.destinationURL)
                     try self.fileManager.moveItem(at: action.sourceURL, to: finalURL)
+                    revertableActions.append(.moved(from: action.sourceURL, to: finalURL))
                     successCount += 1
                     DispatchQueue.main.async {
                         self.log("Moved: \(action.fileName) -> \(finalURL.path)")
@@ -56,6 +58,8 @@ class FileOrganizer: ObservableObject {
                     }
                 }
             }
+
+            ActionHistory.shared.record(label: "Organized \(successCount) files", actions: revertableActions)
 
             DispatchQueue.main.async {
                 self.log("Organize complete: \(successCount) moved, \(errorCount) errors")

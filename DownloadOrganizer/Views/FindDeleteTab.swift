@@ -11,6 +11,9 @@ struct FindDeleteTab: View {
     @State private var showDeleteConfirmation = false
     @State private var pendingDeleteMode: DeleteMode = .moveToTrash
     @State private var showHomeFolderWarning = false
+    @ObservedObject private var history = ActionHistory.shared
+    @State private var showRevertConfirmation = false
+    @State private var revertResult: String?
 
     private let commonExtensions = [
         "torrent", "pdf", "doc", "docx", "txt", "csv", "log",
@@ -89,12 +92,18 @@ struct FindDeleteTab: View {
                 Spacer()
             } else if scanner.results.isEmpty {
                 Spacer()
-                VStack(spacing: 8) {
+                VStack(spacing: 12) {
                     Image(systemName: "magnifyingglass")
                         .font(.system(size: 48))
                         .foregroundColor(.secondary)
                     Text("Select an extension and scope, then click Scan")
                         .foregroundColor(.secondary)
+
+                    if history.canRevert {
+                        Button("Revert Last Action") {
+                            showRevertConfirmation = true
+                        }
+                    }
                 }
                 Spacer()
             } else {
@@ -147,6 +156,11 @@ struct FindDeleteTab: View {
 
                         Button("Show Log") { showLog.toggle() }
 
+                        Button("Revert Last") {
+                            showRevertConfirmation = true
+                        }
+                        .disabled(!history.canRevert)
+
                         Button("Move to Trash") {
                             pendingDeleteMode = .moveToTrash
                             showDeleteConfirmation = true
@@ -180,6 +194,23 @@ struct FindDeleteTab: View {
             } else {
                 Text("Permanently delete \(count) file(s)? This CANNOT be undone.")
             }
+        }
+        .alert("Revert Last Action?", isPresented: $showRevertConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Revert", role: .destructive) {
+                if let result = ActionHistory.shared.revertLast() {
+                    revertResult = "Reverted \"\(result.label)\": \(result.success) restored, \(result.errors) errors"
+                }
+            }
+        } message: {
+            if let batch = history.batches.last {
+                Text("Undo \"\(batch.label)\"? This will restore \(batch.actions.count) file(s) to their original locations.")
+            }
+        }
+        .alert("Revert Complete", isPresented: .init(get: { revertResult != nil }, set: { if !$0 { revertResult = nil } })) {
+            Button("OK") { revertResult = nil }
+        } message: {
+            Text(revertResult ?? "")
         }
         .alert("Warning", isPresented: $showHomeFolderWarning) {
             Button("Continue", role: .destructive) {}

@@ -93,12 +93,17 @@ class FileScanner: ObservableObject {
             guard let self else { return }
             var successCount = 0
             var errorCount = 0
+            var revertableActions: [RevertableAction] = []
 
             for item in selected {
                 do {
                     switch mode {
                     case .moveToTrash:
-                        try self.fileManager.trashItem(at: item.url, resultingItemURL: nil)
+                        var trashURL: NSURL?
+                        try self.fileManager.trashItem(at: item.url, resultingItemURL: &trashURL)
+                        if let trashURL = trashURL as URL? {
+                            revertableActions.append(.trashedItem(originalURL: item.url, trashURL: trashURL))
+                        }
                     case .permanentDelete:
                         try self.fileManager.removeItem(at: item.url)
                     }
@@ -112,6 +117,10 @@ class FileScanner: ObservableObject {
                         self.log("Error deleting \(item.fileName): \(error.localizedDescription)")
                     }
                 }
+            }
+
+            if !revertableActions.isEmpty {
+                ActionHistory.shared.record(label: "Trashed \(revertableActions.count) files", actions: revertableActions)
             }
 
             DispatchQueue.main.async {

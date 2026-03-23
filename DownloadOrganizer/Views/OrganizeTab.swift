@@ -2,8 +2,11 @@ import SwiftUI
 
 struct OrganizeTab: View {
     @StateObject private var organizer = FileOrganizer()
+    @ObservedObject private var history = ActionHistory.shared
     @State private var options = OrganizeOptions()
     @State private var showLog = false
+    @State private var showRevertConfirmation = false
+    @State private var revertResult: String?
 
     var body: some View {
         VStack(spacing: 0) {
@@ -30,12 +33,18 @@ struct OrganizeTab: View {
                 Spacer()
             } else if organizer.moveActions.isEmpty {
                 Spacer()
-                VStack(spacing: 8) {
+                VStack(spacing: 12) {
                     Image(systemName: "folder")
                         .font(.system(size: 48))
                         .foregroundColor(.secondary)
                     Text("Click Preview to scan your Downloads folder")
                         .foregroundColor(.secondary)
+
+                    if history.canRevert {
+                        Button("Revert Last Action") {
+                            showRevertConfirmation = true
+                        }
+                    }
                 }
                 Spacer()
             } else {
@@ -102,6 +111,11 @@ struct OrganizeTab: View {
 
                         Button("Show Log") { showLog.toggle() }
 
+                        Button("Revert Last") {
+                            showRevertConfirmation = true
+                        }
+                        .disabled(!history.canRevert)
+
                         Button("Organize Selected") {
                             organizer.apply()
                         }
@@ -114,6 +128,23 @@ struct OrganizeTab: View {
         }
         .sheet(isPresented: $showLog) {
             LogView(entries: organizer.logEntries)
+        }
+        .alert("Revert Last Action?", isPresented: $showRevertConfirmation) {
+            Button("Cancel", role: .cancel) {}
+            Button("Revert", role: .destructive) {
+                if let result = ActionHistory.shared.revertLast() {
+                    revertResult = "Reverted \"\(result.label)\": \(result.success) restored, \(result.errors) errors"
+                }
+            }
+        } message: {
+            if let batch = history.batches.last {
+                Text("Undo \"\(batch.label)\"? This will move \(batch.actions.count) file(s) back to their original locations.")
+            }
+        }
+        .alert("Revert Complete", isPresented: .init(get: { revertResult != nil }, set: { if !$0 { revertResult = nil } })) {
+            Button("OK") { revertResult = nil }
+        } message: {
+            Text(revertResult ?? "")
         }
     }
 
