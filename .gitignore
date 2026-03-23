@@ -1,0 +1,9 @@
+# Build artifacts
+DownloadOrganizerBinary
+.DS_Store
+*.swp
+*~
+
+# Xcode
+*.xcodeproj/xcuserdata/
+*.xcodeproj/project.xcworkspace/xcuserdata/
